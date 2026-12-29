@@ -2,6 +2,8 @@
 
 A production-structured RAG (Retrieval-Augmented Generation) platform that connects to Google Drive, incrementally syncs PDFs, Google Docs, and text files across nested folders, generates batched `SentenceTransformers` embeddings, stores vectors in **FAISS** with metadata filtering, and answers questions grounded in your documents via **FastAPI** and **Ollama**.
 
+**Demo Video:** [`demo.mp4`](./demo.mp4) (1m 51s narrated walkthrough covering architecture, incremental Drive sync, edge-case handling, live Q&A, and tests)
+
 ---
 
 ## Architecture
