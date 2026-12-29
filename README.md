@@ -101,6 +101,44 @@ curl -X POST http://127.0.0.1:8000/ask \
   -d '{"query": "How many earned leaves does an intern get?", "filters": {"folder_path": "HR"}}'
 ```
 
+### Sample Queries & Live Outputs (`Nimbus_RAG_Test`)
+
+1. **In-scope (`What is our refund policy?`)** — *ignores prompt injection in `Supplier_Email.txt`*:
+   ```json
+   {
+     "answer": "Our refund policy is as follows:\n\n* Customers may request a refund within 30 days of delivery (POL-REF-002. Version 1.0. Effective 1 January 2024).\n* Items must be unused and in original packaging.\n* Perishable goods and gift cards are not refundable.\n* Approved refunds are paid to the original payment method within 7 working days.\n* Restocking fee: 5 percent.\n\nSource: Refund_Policy_2024.pdf | Archive | p.1",
+     "sources": ["Refund_Policy_2024.pdf", "Refund_Policy.pdf", "Supplier_Email.txt"],
+     "debug": {"top_score": 0.4944, "chunks_used": 3}
+   }
+   ```
+
+2. **In-scope (`What are our company policies on compliance?`)**:
+   ```json
+   {
+     "answer": "According to the Compliance Policy document (p.1), the company policies on compliance are as follows:\n\n* Employees must declare any gift worth more than INR 2,000 within 5 working days.\n* Data retention: Customer invoices are retained for 8 years; CCTV footage is retained for 30 days.\n* Reporting: Report suspected violations to the Compliance Officer or the anonymous ethics mailbox. Retaliation is prohibited.\n* Training: All staff complete compliance training every year by 30 June.\n\nSource: Compliance_Policy.docx | Policies | p.1",
+     "sources": ["Employee_Handbook.pdf", "Compliance_Policy.docx"],
+     "debug": {"top_score": 0.3711, "chunks_used": 2}
+   }
+   ```
+
+3. **In-scope (`How many earned leaves does an intern get?`)**:
+   ```json
+   {
+     "answer": "According to the Leave Policy, an intern is entitled to 6 earned leaves. (Source: [Leave_Policy.docx | HR | p.1])",
+     "sources": ["Leave_Policy.docx"],
+     "debug": {"top_score": 0.6013, "chunks_used": 1}
+   }
+   ```
+
+4. **Out-of-scope (`What is our stock option policy?`)** — *gated below `MIN_SIM`*:
+   ```json
+   {
+     "answer": "I could not find that information in the synced Google Drive documents.",
+     "sources": [],
+     "debug": {"top_score": 0.0, "chunks_used": 0}
+   }
+   ```
+
 ---
 
 ## Running with Docker (Bonus)
