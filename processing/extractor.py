@@ -1,0 +1,60 @@
+"""Text extraction and normalization for PDF, TXT, and exported Google Docs."""
+import os
+import re
+import pymupdf
+
+
+def clean_text(text: str) -> str:
+    """Normalize line endings, rejoin hyphenated wraps, and collapse extra whitespace."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"-\n([a-zA-Z])", r"\1", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def extract_pdf(path: str) -> list[dict]:
+    """Extract text page-by-page from a PDF in reading order."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"PDF not found: {path}")
+
+    try:
+        doc = pymupdf.open(path)
+    except Exception as e:
+        raise ValueError(f"Failed to open PDF '{path}': {e}") from e
+
+    pages: list[dict] = []
+    with doc:
+        if doc.page_count == 0:
+            raise ValueError(f"PDF has no pages: {path}")
+        for i, page in enumerate(doc, start=1):
+            mid = page.rect.width / 2
+            blocks = [b for b in page.get_text("blocks") if b[6] == 0]
+            # Sort left column top->bottom, then right column top->bottom (handles 1- or 2-column)
+            blocks.sort(key=lambda b: (0 if b[0] < mid - 20 else 1, round(b[1]), b[0]))
+            text = clean_text("\n".join(b[4] for b in blocks))
+            if text:
+                pages.append({"page": i, "text": text})
+
+    if sum(len(p["text"]) for p in pages) < 50:
+        raise ValueError(f"No extractable text in '{path}' (scanned PDF? OCR not supported).")
+    return pages
+
+
+def extract_txt(path: str) -> list[dict]:
+    """Extract and normalize text from a .txt file or exported Google Doc."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Text file not found: {path}")
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = clean_text(f.read())
+    if not text:
+        raise ValueError(f"Empty text file: {path}")
+    return [{"page": 1, "text": text}]
+
+
+def extract_document(doc_info: dict) -> list[dict]:
+    """Dispatch extraction based on file extension."""
+    path = doc_info["local_path"]
+    if path.lower().endswith(".pdf"):
+        return extract_pdf(path)
+    return extract_txt(path)
