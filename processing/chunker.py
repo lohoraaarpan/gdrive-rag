@@ -32,6 +32,7 @@ def chunk_pages(
                     "chunk_id": f"{doc_meta['doc_id']}_c{len(chunks):04d}",
                     "doc_id": doc_meta["doc_id"],
                     "file_name": doc_meta["file_name"],
+                    "folder_path": doc_meta.get("folder_path", ""),
                     "source": doc_meta.get("source", "gdrive"),
                     "pages": sorted(buf_pages),
                     "text": text,
@@ -72,10 +73,17 @@ def chunk_pages(
     return chunks
 
 
-def process_documents(updated_files: list[dict]) -> list[dict]:
-    """Extract and chunk a list of synced Drive file descriptors."""
+def process_documents(updated_files: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Extract and chunk synced Drive files, skipping unreadable/corrupt files cleanly.
+
+    Returns (chunks, skipped_errors).
+    """
     all_chunks: list[dict] = []
+    errors: list[dict] = []
     for doc_info in updated_files:
-        pages = extract_document(doc_info)
-        all_chunks.extend(chunk_pages(pages, doc_info))
-    return all_chunks
+        try:
+            pages = extract_document(doc_info)
+            all_chunks.extend(chunk_pages(pages, doc_info))
+        except (ValueError, FileNotFoundError) as e:
+            errors.append({"doc_id": doc_info.get("doc_id"), "file_name": doc_info.get("file_name"), "error": str(e)})
+    return all_chunks, errors

@@ -12,6 +12,8 @@ import config as C
 
 SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]
 
+FOLDER_MIME = "application/vnd.google-apps.folder"
+
 SUPPORTED_MIMES = {
     "application/pdf": ".pdf",
     "application/vnd.google-apps.document": ".txt",  # exported as text/plain
@@ -46,8 +48,8 @@ def get_drive_service():
     return build("drive", "v3", credentials=creds)
 
 
-def list_drive_files(service, folder_id: str) -> list[dict]:
-    """List supported files (PDF, Google Docs, TXT) inside a Google Drive folder."""
+def list_drive_files(service, folder_id: str, folder_path: str = "") -> list[dict]:
+    """Recursively list supported files (PDF, Google Docs, TXT) inside a Google Drive folder."""
     if not folder_id:
         raise ValueError("folder_id is required (set GDRIVE_FOLDER_ID or pass folder_id)")
 
@@ -66,8 +68,12 @@ def list_drive_files(service, folder_id: str) -> list[dict]:
             .execute()
         )
         for f in resp.get("files", []):
-            if f.get("mimeType") in SUPPORTED_MIMES:
-                files.append(f)
+            mime = f.get("mimeType")
+            if mime == FOLDER_MIME:
+                sub_path = f"{folder_path}/{f['name']}" if folder_path else f["name"]
+                files.extend(list_drive_files(service, f["id"], folder_path=sub_path))
+            elif mime in SUPPORTED_MIMES:
+                files.append({**f, "folder_path": folder_path})
         page_token = resp.get("nextPageToken")
         if not page_token:
             break
@@ -142,6 +148,7 @@ def sync_drive(
         entry = {
             "doc_id": doc_id,
             "file_name": fm["name"],
+            "folder_path": fm.get("folder_path", ""),
             "mime_type": fm["mimeType"],
             "modifiedTime": fm.get("modifiedTime"),
             "local_path": local_path,

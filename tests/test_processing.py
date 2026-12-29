@@ -37,12 +37,29 @@ def test_extract_pdf_and_process_documents(tmp_path):
     doc.save(str(pdf_path))
     doc.close()
 
-    chunks = process_documents(
+    chunks, errors = process_documents(
         [{"doc_id": "pdf1", "file_name": "refund.pdf", "local_path": str(pdf_path), "source": "gdrive"}]
     )
+    assert errors == []
     assert len(chunks) == 1
     assert "30 days" in chunks[0]["text"]
     assert chunks[0]["pages"] == [1]
+
+
+def test_latin1_and_corrupt_file_skipping(tmp_path):
+    latin_p = tmp_path / "latin1.txt"
+    latin_p.write_bytes("Café menu: ₹100".encode("latin-1", errors="replace"))
+    bad_pdf = tmp_path / "corrupt.pdf"
+    bad_pdf.write_bytes(b"not a real pdf")
+
+    chunks, errors = process_documents([
+        {"doc_id": "l1", "file_name": "latin1.txt", "local_path": str(latin_p), "source": "gdrive"},
+        {"doc_id": "b1", "file_name": "corrupt.pdf", "local_path": str(bad_pdf), "source": "gdrive"},
+    ])
+    assert len(chunks) == 1
+    assert "Caf" in chunks[0]["text"]
+    assert len(errors) == 1
+    assert errors[0]["doc_id"] == "b1"
 
 
 def test_empty_txt_raises(tmp_path):

@@ -25,6 +25,8 @@ def extract_pdf(path: str) -> list[dict]:
 
     pages: list[dict] = []
     with doc:
+        if doc.needs_pass:
+            raise ValueError(f"Password-protected PDF cannot be read: {path}")
         if doc.page_count == 0:
             raise ValueError(f"PDF has no pages: {path}")
         for i, page in enumerate(doc, start=1):
@@ -42,11 +44,16 @@ def extract_pdf(path: str) -> list[dict]:
 
 
 def extract_txt(path: str) -> list[dict]:
-    """Extract and normalize text from a .txt file or exported Google Doc."""
+    """Extract and normalize text from a .txt file or exported Google Doc (UTF-8 with latin-1 fallback)."""
     if not os.path.exists(path):
         raise FileNotFoundError(f"Text file not found: {path}")
-    with open(path, encoding="utf-8", errors="replace") as f:
-        text = clean_text(f.read())
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        decoded = raw.decode("latin-1")
+    text = clean_text(decoded)
     if not text:
         raise ValueError(f"Empty text file: {path}")
     return [{"page": 1, "text": text}]
