@@ -1,6 +1,8 @@
-"""Text extraction and normalization for PDF, TXT, and exported Google Docs."""
+"""Text extraction and normalization for PDF, DOCX, TXT, and exported Google Docs."""
 import os
 import re
+import xml.etree.ElementTree as ET
+import zipfile
 import pymupdf
 
 
@@ -59,9 +61,32 @@ def extract_txt(path: str) -> list[dict]:
     return [{"page": 1, "text": text}]
 
 
+def extract_docx(path: str) -> list[dict]:
+    """Extract and normalize text from a .docx file using built-in zipfile + XML."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"DOCX not found: {path}")
+    try:
+        with zipfile.ZipFile(path) as zf:
+            xml_bytes = zf.read("word/document.xml")
+        root = ET.fromstring(xml_bytes)
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        paras = [
+            "".join(t.text or "" for t in p.findall(".//w:t", ns)).strip()
+            for p in root.findall(".//w:p", ns)
+        ]
+        text = clean_text("\n".join(p for p in paras if p))
+    except Exception as e:
+        raise ValueError(f"Failed to read DOCX '{path}': {e}") from e
+    if not text:
+        raise ValueError(f"Empty DOCX file: {path}")
+    return [{"page": 1, "text": text}]
+
+
 def extract_document(doc_info: dict) -> list[dict]:
     """Dispatch extraction based on file extension."""
-    path = doc_info["local_path"]
-    if path.lower().endswith(".pdf"):
-        return extract_pdf(path)
-    return extract_txt(path)
+    path = doc_info["local_path"].lower()
+    if path.endswith(".pdf"):
+        return extract_pdf(doc_info["local_path"])
+    if path.endswith(".docx"):
+        return extract_docx(doc_info["local_path"])
+    return extract_txt(doc_info["local_path"])

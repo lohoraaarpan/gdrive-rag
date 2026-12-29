@@ -17,6 +17,7 @@ FOLDER_MIME = "application/vnd.google-apps.folder"
 SUPPORTED_MIMES = {
     "application/pdf": ".pdf",
     "application/vnd.google-apps.document": ".txt",  # exported as text/plain
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
     "text/plain": ".txt",
 }
 
